@@ -1,6 +1,6 @@
 # Stable Total Weights Can Increase Gradient Error in Class-Balanced Learning
 
-**Andrew Wang** · Research draft · [Read the paper](paper/main.pdf) · [Download v1.0](https://github.com/Ghost011118/stable-total-weights/releases/tag/v1.0) · [Reproduce the results](REPRODUCING.md)
+**Andrew Wang** · Research draft · [Read the paper](paper/main.pdf) · [Download v1.1](https://github.com/Ghost011118/stable-total-weights/releases/tag/v1.1) · [Reproduce the results](REPRODUCING.md)
 
 Does keeping the sum of class weights steady make a minibatch gradient more accurate? In a two-example logistic regression problem, minimizing the variance of the weight sum reduces that variance by **90.48%** while increasing the best achievable gradient mean squared error by **12.93%**.
 
@@ -22,6 +22,10 @@ In a fresh working copy with Python 3.12, run the following commands. They use s
     python verify.py
 
 The [replication guide](REPRODUCING.md) covers the independent numerical evaluation, [exploratory archive](previous/medical.zip), full CPU experiments and [LaTeX source](paper/main.tex). The transfer protocol was recorded locally without external registration.
+
+## Version history
+
+[Version 1.1](https://github.com/Ghost011118/stable-total-weights/releases/tag/v1.1) links directly to the [original replication archive](https://github.com/Ghost011118/stable-total-weights/releases/tag/v1.0) in Section 9.1, updates the AI disclosure and removes unused font references from the figures. The experiments, analysis code and numerical results are unchanged.
 
 ## Data and status
 

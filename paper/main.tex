@@ -226,11 +226,11 @@ The family-wide comparison concerns local gradient estimation. Training dynamics
 A minibatch can have an almost constant total weight and still give a less accurate estimate of the class-balanced gradient. In the zero-mean setting, the cost is an exact sum of squared changes to individual coefficients. At nonzero class means, a signed allocation relaxation can rule out the entire minimum-total-variance family at a given parameter vector. For the frozen traffic-sign model, this happened at every prespecified checkpoint. Evaluating the actual gradient target is therefore important when a weighting rule is justified by a stability argument.
 
 \sub{Reproducibility and disclosure}
-The accompanying archive includes the local protocol, class counts, dual variables, moment summaries, per-example test predictions, analysis code and the earlier medical archive. GTSRB uses the \href{https://huggingface.co/datasets/bazyl/GTSRB/tree/a8093a9c7757b59d64702f892002542e8f3a1fb0}{bazyl mirror at revision a8093a9c}. Source digests and pretrained model locations are recorded in the code. Public datasets and pretrained parameters must be obtained from their respective sources.
+The \href{https://github.com/Ghost011118/stable-total-weights/releases/tag/v1.0}{replication archive (v1.0)} includes the local protocol, class counts, dual variables, moment summaries, per-example test predictions, analysis code and the earlier medical archive. GTSRB uses the \href{https://huggingface.co/datasets/bazyl/GTSRB/tree/a8093a9c7757b59d64702f892002542e8f3a1fb0}{bazyl mirror at revision a8093a9c}. Source digests and pretrained model locations are recorded in the code. Public datasets and pretrained parameters must be obtained from their respective sources.
 
 For seed 401, a PyTorch reimplementation of all four traffic-sign heads reproduced all 50,520 predicted test labels. Explicit per-example gradient calculations checked the initial and final Fixed moments to within $2.2\times10^{-14}$. These replications reuse the extracted features. They do not independently validate the underlying image labels or feature extractor.
 
-\key{Author review.} This draft was prepared with substantial AI assistance in research design, derivations, programming, experiment execution, literature review and writing. This version awaits author review. It has not been submitted for publication.
+\key{AI assistance.} This paper was prepared with substantial AI assistance in research design, derivations, programming, experiment execution, literature review and writing.
 \newpage
 \pdfbookmark[1]{Appendix A: Minimum variance with a balance tolerance}{appendix}
 \section*{\color{ink}Appendix A\quad Minimum variance with a balance tolerance}
