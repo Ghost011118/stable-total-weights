@@ -1,0 +1,4 @@
+﻿file,url,sha256
+train.parquet,https://huggingface.co/datasets/bazyl/GTSRB/resolve/a8093a9c7757b59d64702f892002542e8f3a1fb0/data/train-00000-of-00001-dc762c064c221993.parquet,6fbb17c156897e8d852e1a7a8304381dbc0d26cc628fdb46fa5bb2f457e7d588
+test.parquet,https://huggingface.co/datasets/bazyl/GTSRB/resolve/a8093a9c7757b59d64702f892002542e8f3a1fb0/data/test-00000-of-00001-747a54d4a6461a97.parquet,979ca6fe6db32b8f2721181c1cbc58417f2dd175fe28b0e1b8a0d3d32a718e46
+net.pth,https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth,047dcff4addef86ea5bc2eff13c9614dc11f47ab1160d0a71a25e7db994f4e1f

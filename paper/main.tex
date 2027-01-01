@@ -1,0 +1,276 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm,top=24mm,bottom=23mm,headheight=14pt,headsep=11pt]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor,hyperref}
+\definecolor{ink}{HTML}{142D40}
+\definecolor{teal}{HTML}{006B60}
+\definecolor{muted}{HTML}{476172}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,citecolor=teal,pdftitle={Stable Total Weights Can Increase Gradient Error in Class-Balanced Learning},pdfauthor={Andrew Wang}}
+\pagestyle{myheadings}
+\markright{\normalfont\sffamily\footnotesize\color{teal}CLASS-BALANCED LEARNING\qquad\color{muted}Gradient error under label-only weighting\hspace{8mm}/\hspace{4mm}Research draft}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\renewcommand{\arraystretch}{1.17}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\var}{\operatorname{Var}}
+\newcommand{\mse}{\operatorname{MSE}}
+\newcommand{\tv}{\operatorname{TV}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\key}[1]{\textbf{\color{teal}#1}\enspace}
+\newcommand{\captext}[2]{\par{\small\color{muted}\textbf{\color{ink}#1}\enspace #2\par}}
+\newcommand{\sect}[1]{\section[#1]{\color{ink}#1}}
+\newcommand{\sub}[1]{\subsection[#1]{\color{ink}#1}}
+\newcommand{\arx}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+\begin{document}
+\thispagestyle{plain}
+{\sffamily\small\color{teal}\textbf{RESEARCH DRAFT}\hfill \color{muted}Stochastic optimization and representation learning}\par
+\vspace{3pt}
+{\color{teal}\hrule height 1.15pt}
+\vspace{4mm}
+{\LARGE\bfseries\color{ink}Stable Total Weights Can Increase Gradient Error\\[4pt] in Class-Balanced Learning\par}
+\vspace{2mm}
+{\large Andrew Wang}\par
+\vspace{2mm}
+{\small\key{Abstract.}
+When classes are imbalanced, the sum of the weights in a minibatch can fluctuate substantially under inverse-frequency weighting. Would stabilizing that sum give a more accurate stochastic gradient? We study nonnegative rules that use only the labels in each independent group and match a target class distribution in expectation. We show that if the class-conditional mean gradients vanish, a fixed denominator uniquely minimizes gradient mean squared error under positive within-class variation. In a two-example logistic regression problem, minimizing total-weight variance instead increases the best achievable gradient error by 12.93\%. For general class means, we derive a lower bound that tests the entire family of minimum-total-variance rules using class-conditional gradient moments. After exploratory studies on two frozen vision-transformer representations, we specified a transfer test on 43 traffic-sign classes with a frozen MobileNetV3-Small. At all nine prespecified checkpoints the family-wide lower bound exceeded fixed-denominator error by 18.89--19.70\%. The test macro-recall difference between one minimizing implementation and the fixed rule was $-0.084$ percentage points, with a paired 95\% interval of $[-0.242,0.073]$. This separation concerns gradient estimation at fixed parameters. It does not imply a general ranking of final classifiers.\par}
+\sect{Introduction}
+Consider a training run in which a rare class appears in only one group out of twenty. To give it a tenth of the expected loss coefficient, those groups must sometimes carry more than unit total weight. A natural response is to make their total as steady as the target permits. Doing so can concentrate the update on a small number of examples. The resulting noise depends on the gradients of those examples.
+
+This distinction matters in gradient accumulation. A weighted mean computed separately in each group of four followed by an average over sixteen groups generally differs from a single weighted mean over all 64 examples. The underlying reduction and accumulation behavior is documented in PyTorch~\cite{torch}. It raises two questions. Which expected class shares can a given group support? Even if a rule attains the desired shares, what does its total weight tell us about the quality of the gradient estimate?
+
+We address the second question with a comparison that holds the examples, parameter vector, target risk and update size fixed. First, a variance identity gives an exact counterexample. Next, a characterization of the most stable totals restricts the support of every minimizing rule. We use that restriction to lower-bound the gradient error of the entire family. Finally, we test this bound on frozen features, with a separate transfer protocol fixed before fitting the traffic-sign heads.
+
+\key{Scope.} We examine unbiased label-only weighting under independent sampling with replacement. Feature-dependent sampling, coupled groups and network layers that mix examples change the problem. The results concern a specified Euclidean parameterization and do not establish a convergence rate.
+\newpage
+\sect{An exact separation}
+\sub{Setup}
+A group contains $b$ independent examples. Label $Y_i$ has probabilities $p_j>0$ for $j=1,\ldots,K$. At fixed parameters, example $i$ contributes gradient $g_i\in\R^d$ with conditional mean $\mu_j$ and finite conditional squared deviation $v_j=\E[\norm{g_i-\mu_j}^2\mid Y_i=j]$. We allow nonnegative coefficients $a_i$ with finite second moments that depend on the group's labels and auxiliary randomness independent of the examples. Define
+\[
+ A_j=\sum_{i:Y_i=j}a_i,\qquad M=\sum_i a_i,\qquad
+ \widehat g=\sum_i a_i g_i,\qquad g_q=\sum_j q_j\mu_j.
+\]
+The target $q$ is a strictly positive probability vector. We require $\E A=q$, which implies $\E M=1$ and $\E\widehat g=g_q$. This requirement is stronger than unbiasedness at a single parameter where mean gradients might cancel. We measure $\mse(a)=\E\norm{\widehat g-g_q}^2$. For $L$ independently weighted groups averaged together, the MSE is divided by $L$.
+
+\key{Fixed denominator.} Write $a_i^0=q_{Y_i}/(bp_{Y_i})$. These are ordinary importance weights with a deterministic denominator. Their total $M_0$ has variance $(\sum_j q_j^2/p_j-1)/b$. The total has zero variance when $p=q$.
+
+\sub{The cost of stabilizing the total}
+\key{Proposition 1.} Suppose $\mu_j=0$ for every class and $v_{\min}=\min_j v_j>0$. For every admissible rule, writing $\sigma$ and $\sigma_0$ for the standard deviations of $M$ and $M_0$,
+\begin{equation}
+ \mse(a)-\mse(a^0)
+ =\E\sum_i v_{Y_i}(a_i-a_i^0)^2
+ \ \ge\ \frac{v_{\min}}{b}(\sigma_0-\sigma)^2 .
+ \label{eq:price}
+\end{equation}
+\textit{Proof.} Conditional independence and zero conditional means give $\mse(a)=\E\sum_i v_{Y_i}a_i^2$. On expanding the right-hand square, the cross term involving $a_i^0(a_i-a_i^0)$ has expectation zero because $v_j q_j/(bp_j)$ is constant within class $j$ and $\E(A_j-A_j^0)=0$. Cauchy--Schwarz bounds the sum of squared differences below by $(M-M_0)^2/b$. The reverse triangle inequality in $L^2$ for $M-1$ and $M_0-1$ finishes the proof. Thus $a^0$ uniquely minimizes MSE almost surely. \hfill$\square$
+
+\key{A binary counterexample.} Let $p=(1/4,3/4)$, $q=(1/2,1/2)$ and $b=2$. In logistic regression without intercept, an independent input uniform on $\{-2,2\}$ gives gradients $\pm1$ with equal probability in each class at parameter zero. A group hits the rare class with probability $7/16$. Its conditional expected total on a hit must be at least $8/7$. With overall mean one, the smallest variance occurs at equality with constant totals $8/7$ on hits and $8/9$ on misses, by conditional Jensen. All hit mass must go to the rare class. Splitting ties equally gives the best gradient error in this family:
+\[
+ \frac1{16}\frac{(8/7)^2}{2}+\frac6{16}(8/7)^2
+ +\frac9{16}\frac{(8/9)^2}{2}=\frac{332}{441}>
+ \frac23=\mse(a^0).
+\]
+\newpage
+\sect{Which totals are attainable?}
+\includegraphics[width=\linewidth]{tradeoff.pdf}
+\captext{Figure 1.}{The binary logistic example from Section 2. Each panel uses its own scale. The minimum-total-variance rule shown here splits ties to minimize its gradient error.}
+
+\sub{A constraint imposed by missing classes}
+For a set $S$ of classes write $p(S)=\sum_{j\in S}p_j$ and $H(x)=1-(1-x)^b$. Let $B_S$ denote the event that the group includes at least one class in $S$. Nonnegativity and support imply
+\begin{equation}
+ q(S)=\E A(S)\leq\E[M\one_{B_S}],\qquad \Pr(B_S)=H(p(S)).
+ \label{eq:hit}
+\end{equation}
+Thus a unit-total rule cannot achieve $q(S)>H(p(S))$. For example, the smallest DermaMNIST training class has 80 of 7,007 images. At $b=4$ its hit probability is about 4.49\%, well below the target $1/7$. Repeating independently normalized groups does not change this expectation.
+
+\key{Static positive class weights.} For class counts $n_j$, $b\ge2$ and $A_j=n_j w_j/\sum_k n_k w_k$, finite $w_j>0$ attain $q$ exactly if and only if $q(S)<H(p(S))$ for every nonempty proper $S$. Necessity follows from positive probability of a mixed group. For sufficiency minimize
+\[
+ F(z)=\E\log\Big(\sum_j n_j\exp z_j\Big)-q^\top z,\quad \one^\top z=0 .
+\]
+Order coordinates by decreasing $z$, and let $S_j$ be the first $j$ labels. Bounding the log sum below by the largest observed $z$ gives $F(z)\ge\sum_{j<K}(z_j-z_{j+1})[H(p(S_j))-q(S_j)]$. The brackets have a positive minimum over the finite collection of proper nonempty sets. The restricted objective is coercive, and at its minimum the gradient vanishes since its components sum to zero. Take $w_j=\exp z_j$. For $b=1$, only $q=p$ is attainable with unit total.
+
+\sub{Minimum variance when the total is allowed to vary}
+Order classes by decreasing $q_j/p_j$. Let $P_j,Q_j$ be the respective cumulative probabilities in this order, with $P_0=Q_0=0$. Form the least concave majorant of the points $(H(P_j),Q_j)$. Assign each class the slope $s_j$ of the segment covering its step. Merge equal slopes.
+
+\key{Proposition 2.} The unique variance-minimizing total is $M_*=\max_i s_{Y_i}$. If segment $\ell$ has horizontal width $d_\ell$ and slope $s^{(\ell)}$, the minimum variance equals $\sum_\ell d_\ell(s^{(\ell)}-1)^2$. Every minimizer gives positive weight only to observed classes with the highest observed slope. Appendix A proves this statement, including an extension for approximate balance.
+\newpage
+\sect{A lower bound for nonzero class means}
+The zero-mean condition of Proposition 1 need not hold at any trained model. For arbitrary class means, define $G_{jk}=\mu_j^\top\mu_k$. Conditioning on labels and coefficients gives the second moment
+\begin{equation}
+ \E[\norm{\widehat g}^2\mid Y,a]=A^\top G A+\sum_i a_i^2 v_{Y_i}.
+ \label{eq:moment}
+\end{equation}
+The first term depends on how different classes' mean gradients align. The second penalizes concentrating the coefficients of individual examples. Neither term is determined by $M$.
+
+\sub{A family-wide certificate}
+For each count vector $n$ let $\pi_n$ be its multinomial probability, $m_n$ the total from Proposition 2, and $I_n=\{j:n_j>0,\ s_j=m_n\}$. Let $x$ be the vector of class masses on $I_n$. For fixed $x$, sharing each class's mass equally minimizes the second term of~\eqref{eq:moment}. By convexity we can average over all label permutations and auxiliary randomness conditional on $n$. Define
+\[
+ B_n=G[I_n,I_n]+\operatorname{diag}_{j\in I_n}(v_j/n_j).
+\]
+All the observed $v_j$ in our computations are positive, so $B_n$ is positive definite. A feasible solution has $x\ge0$, $\one^\top x=m_n$ and, after padding absent coordinates with zeros, $\sum_n\pi_n x_n=q$.
+
+\key{Proposition 3.} For any $\lambda\in\R^K$, every unbiased rule minimizing $\var(M)$ satisfies
+\begin{equation}
+ \mse(a)\ \ge\ 
+ 2\lambda^\top q-q^\top Gq+
+ \sum_n\pi_n
+ \min_{\substack{x\in\R^{|I_n|}\\\one^\top x=m_n}}
+ \left(x^\top B_n x-2\lambda_{I_n}^\top x\right).
+ \label{eq:dual}
+\end{equation}
+\textit{Proof.} Subtract $\norm{g_q}^2=q^\top Gq$ from the expected second moment. Add the zero term $2\lambda^\top(q-\sum_n\pi_n x_n)$ using padded masses. Dropping nonnegativity and minimizing each row separately can only decrease the right-hand side. \hfill$\square$
+
+\key{Computation.} Write $u=B_n^{-1}\one$ and $D_n=B_n^{-1}-uu^\top/(\one^\top u)$. The minimizing signed mass vector in~\eqref{eq:dual} is $m_n u/(\one^\top u)+D_n\lambda_{I_n}$. We aggregate these affine maps and solve the resulting $K$-dimensional system by pseudoinverse to match $q$. We then evaluate~\eqref{eq:dual} directly. The inequality requires no optimality claim about $\lambda$. Some relaxed entries are negative. They serve only to give a lower bound.
+
+For comparison, the fixed rule has exact single-group error
+\[
+ \mse(a^0)=\frac{1}{b}\left[\sum_j\frac{q_j^2}{p_j}(G_{jj}+v_j)-q^\top Gq\right].
+\]
+A bound exceeding this value excludes \emph{every} minimum-total-variance rule in the specified family, including different tie allocations. A smaller bound is inconclusive. There are $\binom{K+b-1}{b}$ unordered count vectors, each involving at most $b$ present labels. Enumeration is practical here for $b=4$ but becomes costly as both dimensions increase.
+
+
+\newpage
+\sect{Experimental design}
+\sub{Discovery and transfer}
+We first investigated two image benchmarks from MedMNIST v2~\cite{med} using a frozen DINOv2 ViT-S/14~\cite{dino}. The family-wide bound was developed after observing the variance reversal in the exploratory work. We then specified a transfer protocol for the German Traffic Sign Recognition Benchmark (GTSRB)~\cite{gtsrb} using a frozen MobileNetV3-Small~\cite{mobile}. The new study changes both representation and domain. It is a joint transfer check and does not identify their separate effects.
+
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Dataset & Classes & Train & Test & Train min/max & $b_{\min}$ & Features\\
+\midrule
+DermaMNIST & 7 & 7,007 & 2,005 & 80 / 4,693 & 14 & 384\\
+OrganCMNIST & 11 & 12,975 & 8,216 & 595 / 2,986 & 3 & 384\\
+GTSRB & 43 & 39,209 & 12,630 & 210 / 2,250 & 5 & 576\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\captext{Table 1.}{Original training class frequencies were retained. $b_{\min}$ is the smallest group size admitting some finite positive static class weights for uniform expected shares. For uniform $q$, it suffices to check the least frequent $j$ classes for each $j<K$ in Section 3.}
+
+Medical images were resized from $28\times28$ to $84\times84$ by bicubic interpolation. Grayscale images were replicated across channels. We extracted the final class token. For GTSRB we resized the full images to $96\times96$ by bilinear interpolation and took the pooled features before the classifier using TorchVision ImageNet-1K V1 weights. Both pipelines used ImageNet channel normalization. We subtracted the training feature mean, normalized each centered row to length five, and appended an intercept. We report Euclidean gradient errors including that intercept.
+
+\sub{Weighting and optimization}
+Each update used sixteen independently sampled four-example groups, with replacement. We trained zero-initialized linear softmax heads with plain SGD for 800 updates, using step size 0.1 for 600 updates and 0.02 thereafter. We retained the final head. Methods shared sample indices within a seed, except for the resampling control. We used seeds 301--310 for each medical dataset and 401--410 for traffic signs.
+
+\key{Four common comparisons.} Fixed uses $a^0$ with $q_j=1/K$. MinVar minimizes the variance of $M$ subject to $\E A=q$. For each unordered count row we start with eligible counts, scale rows to $\pi_n m_n$ and columns to $q$, and divide class mass equally among tied occurrences. We solve for column multipliers by Newton updates on GTSRB and alternating scaling on MedMNIST. Local and Joint divide inverse-frequency weights by their observed sum over four and 64 examples respectively. They need not be unbiased. Medical experiments additionally included plain SGD, a marginal correction and uniform-class resampling.
+
+\key{Transfer criterion.} Before fitting GTSRB heads we recorded a local protocol, not an external registration. The primary path was Fixed with seed 401 at initialization and every 100 steps through 800. We required a lower-bound-to-Fixed MSE ratio above $1.000001$ at all nine points, with a separate check of the calculation. The MinVar path and classification metrics were secondary. The shared initialization counts once. We made no best-checkpoint selection.
+\newpage
+\sect{Gradient error at matched parameters}
+\key{The transfer check passed.} On GTSRB, the minimum bound ratio on the Fixed path was 1.18885 at step 800 and the maximum was 1.19697 at step 100. All nine comparisons therefore excluded the entire minimum-total-variance family at their respective parameters. The secondary MinVar path gave ratios of 1.18859--1.19749, including the common initialization. The denominator in each ratio is the error of the Fixed estimator \emph{at that same point}, including when MinVar generated the parameters.
+
+\includegraphics[width=\linewidth]{paths.pdf}
+\captext{Figure 2.}{Excess of the family-wide lower bound over Fixed, as a percentage of Fixed MSE. Solid circles track a Fixed training path and open squares a MinVar path. The curves overlap closely. Each panel shows one seed. The medical paths are exploratory. Only the GTSRB Fixed path was the primary transfer test. Connected points are discrete checks.}
+
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+Dataset & Position & Fixed MSE & Lower bound & MinVar MSE & Excess\\
+\midrule
+DermaMNIST & Initial & 1.61650 & 1.79158 & 1.80386 & 10.83\%\\
+ & Fixed 800 & 0.63860 & 0.74812 & 0.75962 & 17.15\%\\
+OrganCMNIST & Initial & 0.44595 & 0.47240 & 0.47743 & 5.93\%\\
+ & Fixed 800 & 0.12400 & 0.12962 & 0.13301 & 4.53\%\\
+GTSRB & Initial & 0.72468 & 0.86538 & 0.89234 & 19.41\%\\
+ & Fixed 800 & 0.42145 & 0.50105 & 0.52344 & 18.89\%\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\captext{Table 2.}{Errors after averaging sixteen groups. The lower bound applies to every eligible minimizer. MinVar MSE is the error of one implementable member. Excess uses the bound. Values derive from empirical training moments at fixed parameters, not repeated noisy estimates from test predictions.}
+
+\key{Why the distinction matters.} On GTSRB, per-group total variance fell from 0.20855 for Fixed to 0.00102 for MinVar. Yet MinVar gave zero mass to 11.32\% of sample positions in expectation, and $\E\sum_i a_i^2$ rose from 0.45855 to 0.56353. For DermaMNIST, the corresponding zero share was 27.27\%. OrganCMNIST admits unit total with exact balance at $b=4$, so no forced exclusion is needed there. Even in that case, the bound was higher than Fixed. Eliminating total variability can redistribute individual contributions in ways that increase gradient error without setting any of them to zero.
+
+\key{Numerical checks.} We evaluated all 163,185 unordered count vectors for GTSRB. An independent computation aggregated repeated labels and eliminated a class variable in each row. Across 17 distinct checkpoints the maximum absolute ratio discrepancy was $2.0\times10^{-15}$. These are double-precision checks, not interval-arithmetic proofs.
+\newpage
+\sect{Classification outcomes and limitations}
+Macro recall is the unweighted mean of class recalls. Accuracy weights test examples equally. Both use the final classifier from each run. Paired intervals use the ten within-seed differences and a Student $t$ critical value with nine degrees of freedom. They describe training randomness on fixed splits, not uncertainty across patients, signs, datasets or backbone choices.
+
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{DermaMNIST} & \multicolumn{2}{c}{OrganCMNIST} & \multicolumn{2}{c}{GTSRB}\\
+Method & Recall & Acc. & Recall & Acc. & Recall & Acc.\\
+\midrule
+Local & 51.55 & 71.05 & 78.30 & 79.94 & 48.05 & 58.22\\
+Joint & 57.11 & 61.46 & 78.25 & 79.33 & 52.10 & 53.91\\
+Fixed & 57.47 & 60.31 & 78.26 & 79.29 & 52.18 & 53.52\\
+MinVar & 57.13 & 60.17 & 78.28 & 79.29 & 52.10 & 53.59\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\captext{Table 3.}{Mean test percentages for the four shared methods. The evidence archive includes all 140 exploratory and 40 transfer runs. Results should not be compared to fully fine-tuned benchmark models.}
+
+\key{MinVar versus Fixed.} On GTSRB the paired macro-recall difference was $-0.084$ percentage points (95\% interval $[-0.242,0.073]$). The accuracy difference was $+0.065$ points $[-0.115,0.245]$. The medical macro-recall differences were $-0.35$ $[-0.76,0.06]$ on DermaMNIST and $+0.02$ $[-0.06,0.10]$ on OrganCMNIST. These comparisons do not show a classification benefit for MinVar. Intervals crossing zero do not demonstrate equivalence either.
+
+\key{Joint versus Local.} On GTSRB, Joint gained 4.05 points of macro recall $[3.61,4.49]$ but lost 4.30 points of accuracy $[-4.51,-4.10]$. On DermaMNIST the changes were $+5.56$ and $-9.59$ points. Omitting the smallest test class (23 images) in a post hoc check reduced the macro gain to 0.98 points. The OrganCMNIST macro difference was $-0.04$ points. These comparisons change the expected class coefficients and do not isolate total variance.
+
+\key{Data overlap.} Eight GTSRB test images had exact RGB matches of identical dimensions in training, all in class 14. We retained the specified splits. Excluding the eight images from evaluation changed the MinVar-minus-Fixed macro difference to $-0.083$ points and the Joint-minus-Local difference to $+4.047$ points. Test exclusions cannot affect the training-moment bound. We found no exact train/test pixel matches in the two medical datasets. Pixel checks cannot exclude near duplicates, patient overlap or pretraining exposure.
+
+\sub{Interpretation}
+The family-wide comparison concerns local gradient estimation. Training dynamics depend on curvature, schedule and interactions with optimizer state. In particular, a larger Euclidean gradient MSE need not lower test performance. The experiments use frozen representations, low input resolutions, one path seed per dataset for the bound, and correlated observations including CT slices and sign images. No clinical or deployment recommendation follows. Only the GTSRB primary path had an advance pass criterion for the gradient bound.
+
+\newpage
+\sect{Relation to earlier work}
+\key{Weight diagnostics and gradient sampling.} Effective sample size based only on importance weights can misrepresent the error of a specific integrand~\cite{ess}. Gradient-based importance sampling explicitly uses information about training examples to reduce update variance~\cite{grad}. We do not claim the general warning about weight diagnostics as new. Our question is whether \emph{any} assignment minimizing total variance, with unbiased class masses and access only to group labels, can match a specified gradient estimator. Equation~\eqref{eq:dual} supplies a test using the actual gradient moments.
+
+\key{Random supports.} Selection from random sets leads to subset constraints such as~\eqref{eq:hit}~\cite{artstein}. Optimal multi-draft decoding uses closely related subset bounds, ordered prefixes and flow or convex formulations~\cite{hu,thomas}. We use this structure to identify which class allocations remain possible when a group's total is chosen to be as stable as possible. The comparison includes the effects of repeated examples of a class through $v_j/n_j$.
+
+\key{Convex allocation.} Lexicographic optimization on polymatroids, least concave majorants and simultaneous optimization all have an extensive history~\cite{fuji,akhil,schoot}. Approximate majorization~\cite{hor} and minimum-dispersion balancing weights~\cite{wang} also study relaxation of a target. We give a direct derivation for random label groups in Appendix A. The paper's main claim concerns the gradient cost of the resulting restrictions, rather than priority for a general allocation algorithm.
+
+\sect{Conclusion}
+A minibatch can have an almost constant total weight and still give a less accurate estimate of the class-balanced gradient. In the zero-mean setting, the cost is an exact sum of squared changes to individual coefficients. At nonzero class means, a signed allocation relaxation can rule out the entire minimum-total-variance family at a given parameter vector. For the frozen traffic-sign model, this happened at every prespecified checkpoint. Evaluating the actual gradient target is therefore important when a weighting rule is justified by a stability argument.
+
+\sub{Reproducibility and disclosure}
+The accompanying archive includes the local protocol, class counts, dual variables, moment summaries, per-example test predictions, analysis code and the earlier medical archive. GTSRB uses the \href{https://huggingface.co/datasets/bazyl/GTSRB/tree/a8093a9c7757b59d64702f892002542e8f3a1fb0}{bazyl mirror at revision a8093a9c}. Source digests and pretrained model locations are recorded in the code. Public datasets and pretrained parameters must be obtained from their respective sources.
+
+For seed 401, a PyTorch reimplementation of all four traffic-sign heads reproduced all 50,520 predicted test labels. Explicit per-example gradient calculations checked the initial and final Fixed moments to within $2.2\times10^{-14}$. These replications reuse the extracted features. They do not independently validate the underlying image labels or feature extractor.
+
+\key{Author review.} This draft was prepared with substantial AI assistance in research design, derivations, programming, experiment execution, literature review and writing. This version awaits author review. It has not been submitted for publication.
+\newpage
+\pdfbookmark[1]{Appendix A: Minimum variance with a balance tolerance}{appendix}
+\section*{\color{ink}Appendix A\quad Minimum variance with a balance tolerance}
+Require $\E M=1$ and $\tv(\E A,q)\le\delta$, with $\tv(u,v)=\frac12\norm{u-v}_1$. Use the decreasing $q_j/p_j$ order of Section 3. Keep the endpoints $(0,0),(1,1)$ and lower all internal points to $(H(P_j),Q_j-\delta)$. Compute the least concave majorant and assign its slopes to classes as before. We show that $M_*=\max_i s_{Y_i}$ is again the unique optimal total. Setting $\delta=0$ proves Proposition 2.
+
+\key{Lower bound.} Write $B_j$ for a hit on the first $j$ labels. Feasibility requires $\E[M\one_{B_j}]\ge Q_j-\delta$. The probability that the first occupied block is block $\ell$ equals the horizontal width $d_\ell$. Therefore $\E M_*=1$. For every internal vertex of the majorant, $\E[M_*\one_{B_j}]=Q_j-\delta$. Express $M_*$ as its last slope plus a sum of successive slope drops times the corresponding hit indicators. Each drop is positive. Multiplying by $M-M_*$ and taking expectations gives $\E[M_*(M-M_*)]\ge0$. Consequently
+\[
+ \E M^2\ \ge\ \E M_*^2+\E(M-M_*)^2 .
+\]
+At exact balance the mass required by a prefix ending at a strict slope drop uses the entire available mass on every hit, almost surely. No lower block may receive mass on that event. This proves the support restriction.
+
+\key{Why prefixes suffice.} For $t\ge0$ the maximum of $q(S)-tH(p(S))$ over all subsets is attained by a prefix. Indeed $-tH$ is convex and is the supremum of its supporting affine functions. For a fixed supporting slope $-c$, the maximizing set includes all classes with $q_i-cp_i>0$, and ties may be omitted. Interchanging the two suprema proves the claim.
+
+\key{A feasible allocation.} For a block of slope $s$ with preceding cumulative probability $P$, let $T$ be the portion of an arbitrary set $S$ inside this block. The event of missing all earlier blocks and hitting $T$ contributes
+\[
+ s\,[H(P+p(T))-H(P)]
+\]
+to the available mass on hits of $S$. The supporting line of this segment bounds $Q_j-\delta$ at all prefixes. By the preceding argument it also bounds $q(U)-\delta$ at $H(p(U))$ for every subset $U$. Apply it to the union of the preceding blocks and $T$. At an internal left endpoint, subtracting the tight endpoint equality bounds $q(T)$ by the displayed contribution. The first block instead permits an extra $\delta$ because its left endpoint was kept at zero. The events are disjoint across blocks, so $\E[M_*\one_{B_S}]\ge q(S)-\delta$.
+
+Send supply $\pi_n m_n$ from each count row to its observed classes along unlimited-capacity edges, with class-to-sink capacities $q_j$. For sink-side classes $S$, a minimum cut with this choice costs $\E[M_*\one_{B_S}]+1-q(S)\ge1-\delta$. Max-flow/min-cut yields at least $1-\delta$ matched mass. Assign any unused supply within its row. The resulting class distribution has overlap at least $1-\delta$ with $q$, hence TV at most $\delta$. The minimum variance is $\sum_\ell d_\ell(s^{(\ell)}-1)^2$.
+
+\key{Small-instance verification.} An independent primal quadratic program on the observed support sets checked 144 settings across three to five classes and group sizes two to four. The largest absolute discrepancy was below $1.4\times10^{-11}$. These numerical cases complement the argument above.
+\newpage
+\pdfbookmark[1]{References}{ref}
+\begin{thebibliography}{99}
+\raggedright\setlength{\itemsep}{3pt}
+\bibitem{torch} PyTorch contributors. \href{https://docs.pytorch.org/docs/2.10/generated/torch.nn.CrossEntropyLoss.html}{CrossEntropyLoss documentation}, class-index target reduction. See also PyTorch issues \href{https://github.com/pytorch/pytorch/issues/9882}{\#9882} (2018) and \href{https://github.com/pytorch/pytorch/issues/72047}{\#72047} (2022) on minibatch reduction and gradient accumulation.
+\bibitem{med} J. Yang, R. Shi, D. Wei, et al. MedMNIST v2: A large-scale lightweight benchmark for 2D and 3D biomedical image classification. \emph{Scientific Data}, 10, 41, 2023. \doi{10.1038/s41597-022-01721-8}.
+\bibitem{dino} M. Oquab, T. Darcet, T. Moutakanni, et al. DINOv2: Learning robust visual features without supervision. \emph{Transactions on Machine Learning Research}, 2024. \arx{2304.07193}.
+\bibitem{gtsrb} J. Stallkamp, M. Schlipsing, J. Salmen, and C. Igel. Man vs. computer: Benchmarking machine learning algorithms for traffic sign recognition. \emph{Neural Networks}, 32, 323--332, 2012. \doi{10.1016/j.neunet.2012.02.016}.
+\bibitem{mobile} A. Howard, M. Sandler, G. Chu, et al. Searching for MobileNetV3. \emph{ICCV}, 2019. \doi{10.1109/ICCV.2019.00140}.
+\bibitem{ess} V. Elvira, L. Martino, and C. P. Robert. Rethinking the effective sample size. \arx{1809.04129}, version 2, 2022.
+\bibitem{grad} A. Katharopoulos and F. Fleuret. Not all samples are created equal: Deep learning with importance sampling. \emph{ICML}, 2018. \arx{1803.00942}.
+\bibitem{artstein} Z. Artstein. Distributions of random sets and random selections. \emph{Israel Journal of Mathematics}, 46, 313--324, 1983. \doi{10.1007/BF02762891}.
+\bibitem{hu} Z. Hu, T. Zheng, V. Viswanathan, et al. Towards optimal multi-draft speculative decoding. \arx{2502.18779}.
+\bibitem{thomas} R. K. Thomas and A. Pal. Global resolution: Optimal multi-draft speculative sampling via convex minimization. \arx{2511.15898}.
+\bibitem{fuji} S. Fujishige. Lexicographically optimal base of a polymatroid with respect to a weight vector. \emph{Mathematics of Operations Research}, 5(2), 186--196, 1980. \doi{10.1287/moor.5.2.186}.
+\bibitem{akhil} P. T. Akhil and R. Sundaresan. A survey of algorithms for separable convex optimization with linear ascending constraints. \arx{1608.08000}, 2016.
+\bibitem{schoot} M. H. H. Schoot Uiterkamp. A characterization of simultaneous optimization, majorization, and (bi)submodular polyhedra. \arx{2201.06596}, version 2, 2023.
+\bibitem{hor} M. Horodecki, J. Oppenheim, and C. Sparaciari. Approximate majorization. \arx{1706.05264}, 2017.
+\bibitem{wang} Y. Wang and J. R. Zubizarreta. Minimal dispersion approximately balancing weights: Asymptotic properties and practical considerations. \arx{1705.00998}, version 3, 2019.
+\end{thebibliography}
+\end{document}

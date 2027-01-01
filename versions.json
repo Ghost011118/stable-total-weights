@@ -1,0 +1,9 @@
+{
+  "python": "3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]",
+  "torch": "2.9.1+cu128",
+  "torchvision": "0.24.1+cpu",
+  "numpy": "2.3.5",
+  "pyarrow": "19.0.1",
+  "pillow": "13.0.0",
+  "protocol": "d1589a0c8e34c76bba9cffaa565a85cfca8cb263fe2f2a20ade2d27065c9b52f"
+}
